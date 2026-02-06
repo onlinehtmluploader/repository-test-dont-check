@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ИИ хтмл люди</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #f0f0f0; font-family: sans-serif; }
+  #world { position: relative; width: 100vw; height: 80vh; background: #fff; border-bottom: 2px solid #000; }
+  .stickman { position: absolute; width: 8vw; max-width: 60px; height: 16vh; max-height: 120px; text-align: center; }
+  .head { width: 25%; height: 25%; border-radius: 50%; margin: auto; background: currentColor; }
+  .body { width: 10%; height: 50%; margin: auto; background: currentColor; }
+  .arms { width: 100%; height: 5%; background: currentColor; margin-top: 5%; }
+  .legs { width: 100%; height: 5%; background: currentColor; margin-top: 10%; }
+  .bubble { position: absolute; background: #fff; border: 1px solid #000; border-radius: 8px; padding: 4px 8px; font-size: 3vw; white-space: nowrap; max-width: 80vw; word-wrap: break-word; }
+  #chat { width: 100vw; height: 20vh; border-top: 2px solid #000; display: flex; flex-direction: column; }
+  #messages { flex: 1; overflow-y: auto; padding: 4px; font-size: 4vw; }
+  #input { display: flex; }
+  #input input { flex: 1; padding: 8px; font-size: 4vw; }
+  #input button { padding: 8px 12px; font-size: 4vw; }
+</style>
+</head>
+<body>
+<div id="world"></div>
+<div id="chat">
+  <div id="messages"></div>
+  <div id="input">
+    <input type="text" id="msgInput" placeholder="Введите команду...">
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyAwSRfwjUUcnWkaT1pG2gM3oeWOf_oOHLc",
+  authDomain: "ai-html-stickman.firebaseapp.com",
+  databaseURL: "https://ai-html-stickman-default-rtdb.firebaseio.com",
+  projectId: "ai-html-stickman",
+  storageBucket: "ai-html-stickman.firebasestorage.app",
+  messagingSenderId: "608634680126",
+  appId: "1:608634680126:web:3d3ca6ba48fe053d9a326f"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const stickmenColors = ['green','orange','purple','red','blue','sky','pink'];
+const stickmen = {};
+const world = document.getElementById('world');
+
+// Создаем стикменов
+stickmenColors.forEach(color => {
+  const s = document.createElement('div');
+  s.className = 'stickman';
+  s.style.color = color;
+  s.style.left = Math.random()*80 + 'vw';
+  s.style.top = Math.random()*60 + 'vh';
+  s.innerHTML = `<div class='head'></div><div class='body'></div><div class='arms'></div><div class='legs'></div>`;
+  world.appendChild(s);
+  stickmen[color] = s;
+});
+
+// Движение стикменов
+function moveStickmen() {
+  for (let color in stickmen) {
+    const s = stickmen[color];
+    let left = parseFloat(s.style.left);
+    let top = parseFloat(s.style.top);
+    left += (Math.random()-0.5)*2;
+    top += (Math.random()-0.5)*2;
+    if(left<0) left=0; if(left>90) left=90;
+    if(top<0) top=0; if(top>60) top=60;
+    s.style.left = left + 'vw';
+    s.style.top = top + 'vh';
+  }
+}
+setInterval(moveStickmen, 500);
+
+// Чат
+const messagesDiv = document.getElementById('messages');
+function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const msg = input.value.trim();
+  if(msg) {
+    db.ref('messages').push({ text: msg, time: Date.now() });
+    input.value = '';
+  }
+}
+
+// Получение сообщений из Firebase
+db.ref('messages').on('child_added', snapshot => {
+  const data = snapshot.val();
+  const text = data.text;
+  const msgEl = document.createElement('div');
+  msgEl.textContent = text;
+  messagesDiv.appendChild(msgEl);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+  // Если это команда стикмена
+  if(text.startsWith('!') && text !== '!help') {
+    const spaceIndex = text.indexOf(' ');
+    let cmd = '', message = '';
+    if(spaceIndex !== -1) {
+      cmd = text.substring(1, spaceIndex);
+      message = text.substring(spaceIndex + 1);
+    } else {
+      cmd = text.substring(1);
+      message = '';
+    }
+    if(stickmen[cmd]) {
+      showBubble(stickmen[cmd], message || '(пустое сообщение)');
+    }
+  } else if(text === '!help') {
+    alert('Команды:\n!green текст\n!orange текст\n!purple текст\n!red текст\n!blue текст\n!sky текст\n!pink текст\n!help');
+  }
+});
+
+function showBubble(stickman, message) {
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = message;
+  world.appendChild(bubble);
+  const rect = stickman.getBoundingClientRect();
+  bubble.style.left = rect.left + 'px';
+  bubble.style.top = (rect.top - rect.height*0.3) + 'px';
+  setTimeout(()=>bubble.remove(), 4000);
+}
+</script>
+</body>
+</html>
